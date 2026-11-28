@@ -7,8 +7,8 @@ use crossterm::{
     self,
     cursor::{Hide, MoveTo, Show},
     event::{
-        self, DisableMouseCapture, EnableMouseCapture, Event, MouseButton,
-        MouseEventKind,
+        self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent,
+        MouseButton, MouseEventKind,
     },
     execute,
     style::{
@@ -36,9 +36,14 @@ fn main() -> io::Result<()> {
         eprintln!("{panic_info}");
     }));
 
-    let program_start = std::time::Instant::now();
     let mut out = io::stdout();
-    execute!(out, EnterAlternateScreen,)?;
+    execute!(out, EnterAlternateScreen)?;
+    let (mut gwidth, mut gheight, mut gbomb_density) = (
+        Option::<usize>::None,
+        Option::<usize>::None,
+        Option::<usize>::None,
+    );
+    let program_start = std::time::Instant::now();
 
     let mut run = true;
     while run {
@@ -50,11 +55,23 @@ fn main() -> io::Result<()> {
             Show,
         )?;
         terminal::disable_raw_mode()?;
-        let (Some(width), Some(height), Some(bomb_ratio)) = query_opts()? else {
-            break;
-        };
 
-        let mut field = field::Field::new(width, height, bomb_ratio);
+        let mut field = if gwidth.is_none()
+            || gheight.is_none()
+            || gbomb_density.is_none()
+        {
+            let (Some(width), Some(height), Some(bomb_density)) = query_opts()? else {
+                break;
+            };
+
+            gwidth = Some(width);
+            gheight = Some(height);
+            gbomb_density = Some(bomb_density);
+
+            field::Field::new(width, height, bomb_density)
+        } else {
+            field::Field::new(gwidth.unwrap(), gheight.unwrap(), gbomb_density.unwrap())
+        };
 
         terminal::enable_raw_mode()?;
         execute!(
@@ -67,11 +84,16 @@ fn main() -> io::Result<()> {
         )?;
 
         let mut status = GameStatus::Running;
-        let start = std::time::Instant::now();
+        let mut start: Option<std::time::Instant> = None;
 
         while status == GameStatus::Running {
             let (elapsed_hours, elapsed_minutes, elapsed_secs) =
-                seconds_to_hms(start.elapsed().as_secs());
+                if let Some(start) = start {
+                    seconds_to_hms(start.elapsed().as_secs())
+                } else {
+                    (0, 0, 0)
+                };
+
             print!(
                 "\x1b[{}H{}h {}m {}s",
                 field.render_height(),
@@ -98,6 +120,10 @@ fn main() -> io::Result<()> {
 
                     match mouse.kind {
                         MouseEventKind::Down(MouseButton::Left) => {
+                            if start.is_none() {
+                                start = Some(std::time::Instant::now());
+                            }
+
                             status = field.reveal(col, row);
                         }
                         MouseEventKind::Down(MouseButton::Right) => {
@@ -142,13 +168,23 @@ fn main() -> io::Result<()> {
                 out,
                 SetAttribute(Italic),
                 SetAttribute(Dim),
-                Print("\n\rPress any key to start over"),
+                Print("\n\rPress 'r' to replay, any other key to start over"),
                 SetAttribute(Reset),
             )?;
 
             loop {
-                if let Event::Key(_) = event::read()? {
-                    break;
+                match event::read()? {
+                    Event::Key(KeyEvent {
+                        code: KeyCode::Char('r'),
+                        ..
+                    }) => break,
+                    Event::Key(_) => {
+                        gwidth = None;
+                        gheight = None;
+                        gbomb_density = None;
+                        break;
+                    }
+                    _ => {}
                 }
             }
         }

@@ -11,6 +11,8 @@ use crossterm::{
 
 use crate::OFFSET;
 
+const DEFAULT_DENSITY: usize = 15;
+
 pub fn query_opts() -> io::Result<(Option<usize>, Option<usize>, Option<usize>)> {
     let mut out = std::io::stdout();
     let term_sz = terminal::size().unwrap();
@@ -40,7 +42,7 @@ pub fn query_opts() -> io::Result<(Option<usize>, Option<usize>, Option<usize>)>
     )?;
 
     let mut buf = String::new();
-    print!("Enter the field width (default: {}): ", max_width);
+    print!("Enter the field width (default: {max_width}): ");
     let _ = out.flush();
     let _ = io::stdin().read_line(&mut buf);
 
@@ -57,7 +59,7 @@ pub fn query_opts() -> io::Result<(Option<usize>, Option<usize>, Option<usize>)>
     };
 
     buf.clear();
-    print!("Enter the field height (default: {}): ", max_height);
+    print!("Enter the field height (default: {max_height}): ");
     let _ = out.flush();
     let _ = io::stdin().read_line(&mut buf);
 
@@ -74,16 +76,16 @@ pub fn query_opts() -> io::Result<(Option<usize>, Option<usize>, Option<usize>)>
     };
 
     buf.clear();
-    print!("Enter bomb ratio (default: 10): ");
+    print!("Enter bomb density (default: {DEFAULT_DENSITY}%): ");
     let _ = out.flush();
     let _ = io::stdin().read_line(&mut buf);
 
     let Some(ratio_str) = buf.strip_suffix("\n") else {
-        panic!("Couldn't read bomb ratio!");
+        panic!("Couldn't read bomb density!");
     };
 
     let bomb_ratio = if ratio_str.is_empty() {
-        10
+        DEFAULT_DENSITY
     } else if let Ok(ratio) = ratio_str.parse::<usize>() {
         ratio
     } else {

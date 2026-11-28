@@ -17,14 +17,14 @@ pub struct Field {
 }
 
 impl Field {
-    pub fn new(width: usize, height: usize, bomb_ratio: usize) -> Field {
+    pub fn new(width: usize, height: usize, bomb_density: usize) -> Field {
         let weights = vec![
-            if bomb_ratio >= 100 {
+            if bomb_density >= 100 {
                 1
             } else {
-                100 - bomb_ratio
+                100 - bomb_density
             },
-            bomb_ratio,
+            bomb_density,
         ];
 
         let mut contents: Vec<Content> =
@@ -49,9 +49,13 @@ impl Field {
             return GameStatus::Running;
         }
 
+        if self.move_cnt == 0 {
+            self.contents[y * self.width + x] = Content::Empty(Hardness::None, true);
+        }
+
         match self.contents[y * self.width + x] {
             Content::Empty(Hardness::Hard, _) | Content::Bomb(Hardness::Hard, _) => {
-                return GameStatus::Running;
+                GameStatus::Running
             }
             Content::Bomb(_, _) => {
                 self.contents[y * self.width + x] = Content::RevealedBomb(true);
