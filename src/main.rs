@@ -56,10 +56,28 @@ fn main() -> io::Result<()> {
         )?;
         terminal::disable_raw_mode()?;
 
-        let mut field = if gwidth.is_none()
-            || gheight.is_none()
-            || gbomb_density.is_none()
+        let mut field = if let (Some(_), Some(_), Some(_)) =
+            (gwidth, gheight, gbomb_density)
         {
+            field::Field::new(gwidth.unwrap(), gheight.unwrap(), gbomb_density.unwrap())
+        } else {
+            execute!(
+                out,
+                SetAttribute(Italic),
+                SetAttribute(Dim),
+                Print(concat!(
+                    "Ingame controls:\r\n",
+                    "-- ESCAPE: quit game\r\n",
+                    "-- ENTER: reveal currently hovered cell\r\n",
+                    "-- SPACE: (un)assert currently hovered cell\r\n\n",
+                    "-- Left click: reveal cell\r\n",
+                    "-- Right click: (un)flag cell\r\n",
+                    "-- Middle click: (un)assert cell (prevents accidental clicks)\r\n\n",
+                    "(Non-numeric input terminates)\r\n"
+                )),
+                SetAttribute(Reset),
+            )?;
+
             let (Some(width), Some(height), Some(bomb_density)) = query_opts()? else {
                 break;
             };
@@ -69,8 +87,6 @@ fn main() -> io::Result<()> {
             gbomb_density = Some(bomb_density);
 
             field::Field::new(width, height, bomb_density)
-        } else {
-            field::Field::new(gwidth.unwrap(), gheight.unwrap(), gbomb_density.unwrap())
         };
 
         terminal::enable_raw_mode()?;

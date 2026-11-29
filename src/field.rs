@@ -31,7 +31,7 @@ impl Field {
             (0..width * height).map(|_| Content::default()).collect();
         let bomb_cnt = Content::populate(&mut contents, &weights);
 
-        Field {
+        let mut field = Field {
             contents,
             bomb_cnt,
             flag_cnt: 0,
@@ -41,7 +41,16 @@ impl Field {
             dirty: (true, Vec::new()),
             width,
             height,
+        };
+
+        match field.contents.iter_mut().next() {
+            Some(Content::Empty(_, hovered)) | Some(Content::Bomb(_, hovered)) => {
+                *hovered = true;
+            }
+            _ => {}
         }
+
+        field
     }
 
     pub fn reveal(&mut self, x: usize, y: usize) -> GameStatus {
@@ -141,29 +150,35 @@ impl Field {
             return;
         }
 
-        if (x, y) == self.last_hover {
+        if (x, y) == self.last_hover && self.move_cnt != 0 {
             return;
-        } else {
-            match &mut self.contents[self.last_hover.1 * self.width + self.last_hover.0]
-            {
-                Content::Empty(_, hover) | Content::Bomb(_, hover) => {
-                    *hover = false;
-                    self.dirty.0 = true;
-                    self.dirty.1.push(self.last_hover);
-                }
-                _ => {}
-            }
         }
 
-        match &mut self.contents[y * self.width + x] {
+        let (last_hover_x, last_hover_y) = self.last_hover;
+        let another_is_hovered = match &mut self.contents[y * self.width + x] {
             Content::Empty(_, hover) | Content::Bomb(_, hover) => {
                 *hover = true;
                 self.last_hover = (x, y);
                 self.dirty.1.push((x, y));
                 self.dirty.0 = true;
+
+                true
+            }
+            _ => false,
+        };
+
+        if !another_is_hovered {
+            return;
+        }
+
+        match &mut self.contents[last_hover_y * self.width + last_hover_x] {
+            Content::Empty(_, hover) | Content::Bomb(_, hover) => {
+                *hover = false;
+                self.dirty.0 = true;
+                self.dirty.1.push(self.last_hover);
             }
             _ => {}
-        };
+        }
     }
 
     pub fn render_height(&self) -> usize {

@@ -1,13 +1,6 @@
 use std::io::{self, Write};
 
-use crossterm::{
-    self, execute,
-    style::{
-        Attribute::{Dim, Italic, Reset},
-        Print, SetAttribute,
-    },
-    terminal,
-};
+use crossterm::terminal;
 
 use crate::OFFSET;
 
@@ -25,21 +18,6 @@ pub fn query_opts() -> io::Result<(Option<usize>, Option<usize>, Option<usize>)>
 
     let (max_height, max_width) =
         ((term_height as usize - OFFSET), term_width as usize);
-
-    execute!(
-        out,
-        SetAttribute(Italic),
-        SetAttribute(Dim),
-        Print(concat!(
-            "Ingame controls:\r\n",
-            "-- ESCAPE: quit game\r\n",
-            "-- Left click: reveal cell\r\n",
-            "-- Right click: (un)flag cell\r\n",
-            "-- Middle click: (un)assert cell (prevents accidental clicks)\r\n\n",
-            "(Non-numeric input terminates)\r\n"
-        )),
-        SetAttribute(Reset),
-    )?;
 
     let mut buf = String::new();
     print!("Enter the field width (default: {max_width}): ");
