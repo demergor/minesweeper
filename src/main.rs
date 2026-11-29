@@ -108,12 +108,21 @@ fn main() -> io::Result<()> {
             }
 
             match event::read()? {
-                Event::Key(key) => {
-                    if key.code == event::KeyCode::Esc {
-                        run = false;
-                        break;
-                    }
+                Event::Key(KeyEvent {
+                    code: event::KeyCode::Esc,
+                    ..
+                }) => {
+                    run = false;
+                    break;
                 }
+                Event::Key(KeyEvent {
+                    code: event::KeyCode::Enter,
+                    ..
+                }) => status = field.reveal_hovered(),
+                Event::Key(KeyEvent {
+                    code: event::KeyCode::Char(' '),
+                    ..
+                }) => status = field.toggle_flag_hovered(true),
                 Event::Mouse(mouse) => {
                     let col: usize = mouse.column as usize;
                     let row: usize = mouse.row as usize;

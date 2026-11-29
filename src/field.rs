@@ -90,6 +90,11 @@ impl Field {
         }
     }
 
+    pub fn reveal_hovered(&mut self) -> GameStatus {
+        let (x, y) = self.last_hover;
+        self.reveal(x, y)
+    }
+
     pub fn toggle_flag(&mut self, x: usize, y: usize, hard: bool) -> GameStatus {
         if x >= self.width || y >= self.height {
             return GameStatus::Running;
@@ -126,22 +131,31 @@ impl Field {
         GameStatus::Running
     }
 
-    pub fn hover(&mut self, x: usize, y: usize) {
-        match &mut self.contents[self.last_hover.1 * self.width + self.last_hover.0] {
-            Content::Empty(_, hover) | Content::Bomb(_, hover) => {
-                *hover = false;
-                self.dirty.0 = true;
-                self.dirty.1.push(self.last_hover);
-            }
-            _ => {}
-        }
+    pub fn toggle_flag_hovered(&mut self, hard: bool) -> GameStatus {
+        let (x, y) = self.last_hover;
+        self.toggle_flag(x, y, hard)
+    }
 
+    pub fn hover(&mut self, x: usize, y: usize) {
         if x >= self.width || y >= self.height {
             return;
         }
 
-        let cell = &mut self.contents[y * self.width + x];
-        match cell {
+        if (x, y) == self.last_hover {
+            return;
+        } else {
+            match &mut self.contents[self.last_hover.1 * self.width + self.last_hover.0]
+            {
+                Content::Empty(_, hover) | Content::Bomb(_, hover) => {
+                    *hover = false;
+                    self.dirty.0 = true;
+                    self.dirty.1.push(self.last_hover);
+                }
+                _ => {}
+            }
+        }
+
+        match &mut self.contents[y * self.width + x] {
             Content::Empty(_, hover) | Content::Bomb(_, hover) => {
                 *hover = true;
                 self.last_hover = (x, y);
