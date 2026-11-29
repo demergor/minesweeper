@@ -43,7 +43,7 @@ impl Field {
             height,
         };
 
-        match field.contents.iter_mut().next() {
+        match field.contents.first_mut() {
             Some(Content::Empty(_, hovered)) | Some(Content::Bomb(_, hovered)) => {
                 *hovered = true;
             }
@@ -150,7 +150,7 @@ impl Field {
             return;
         }
 
-        if (x, y) == self.last_hover && self.move_cnt != 0 {
+        if (x, y) == self.last_hover {
             return;
         }
 
@@ -175,7 +175,7 @@ impl Field {
             Content::Empty(_, hover) | Content::Bomb(_, hover) => {
                 *hover = false;
                 self.dirty.0 = true;
-                self.dirty.1.push(self.last_hover);
+                self.dirty.1.push((last_hover_x, last_hover_y));
             }
             _ => {}
         }
@@ -331,7 +331,7 @@ impl Content {
         let dist = WeightedIndex::new(weights).unwrap();
         let mut bomb_cnt = 0;
 
-        for cell in collection.iter_mut() {
+        for cell in collection {
             *cell = match dist.sample(&mut rng) {
                 1 => {
                     bomb_cnt += 1;

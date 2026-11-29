@@ -134,7 +134,10 @@ fn main() -> io::Result<()> {
                 Event::Key(KeyEvent {
                     code: event::KeyCode::Enter,
                     ..
-                }) => status = field.reveal_hovered(),
+                }) => {
+                    start.get_or_insert(std::time::Instant::now());
+                    status = field.reveal_hovered()
+                }
                 Event::Key(KeyEvent {
                     code: event::KeyCode::Char(' '),
                     ..
@@ -145,10 +148,7 @@ fn main() -> io::Result<()> {
 
                     match mouse.kind {
                         MouseEventKind::Down(MouseButton::Left) => {
-                            if start.is_none() {
-                                start = Some(std::time::Instant::now());
-                            }
-
+                            start.get_or_insert(std::time::Instant::now());
                             status = field.reveal(col, row);
                         }
                         MouseEventKind::Down(MouseButton::Right) => {
