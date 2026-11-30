@@ -27,8 +27,7 @@ impl Field {
             bomb_density,
         ];
 
-        let mut contents: Vec<Content> =
-            (0..width * height).map(|_| Content::default()).collect();
+        let mut contents: Vec<Content> = (0..width * height).map(|_| Content::default()).collect();
         let bomb_cnt = Content::populate(&mut contents, &weights);
 
         let mut field = Field {
@@ -115,20 +114,17 @@ impl Field {
                 Hardness::None => {
                     *flag = hardness;
                     self.flag_cnt += 1;
-
                     self.dirty.0 = true;
                     self.dirty.1.push((x, y));
                 }
                 fh if **fh == hardness => {
                     *flag = Hardness::None;
                     self.flag_cnt -= 1;
-
                     self.dirty.0 = true;
                     self.dirty.1.push((x, y));
                 }
                 Hardness::Soft if hardness == Hardness::Hard => {
                     *flag = Hardness::Hard;
-
                     self.dirty.0 = true;
                     self.dirty.1.push((x, y));
                 }
@@ -156,7 +152,7 @@ impl Field {
 
         let (last_hover_x, last_hover_y) = self.last_hover;
         let another_is_hovered = match &mut self.contents[y * self.width + x] {
-            Content::Empty(_, hover) | Content::Bomb(_, hover) => {
+            Content::Empty(_, hover) | Content::Bomb(_, hover) | Content::Revealed(_, hover) => {
                 *hover = true;
                 self.last_hover = (x, y);
                 self.dirty.1.push((x, y));
@@ -172,7 +168,7 @@ impl Field {
         }
 
         match &mut self.contents[last_hover_y * self.width + last_hover_x] {
-            Content::Empty(_, hover) | Content::Bomb(_, hover) => {
+            Content::Empty(_, hover) | Content::Bomb(_, hover) | Content::Revealed(_, hover) => {
                 *hover = false;
                 self.dirty.0 = true;
                 self.dirty.1.push((last_hover_x, last_hover_y));
@@ -233,7 +229,7 @@ impl Field {
         }
 
         visited[y * self.width + x] = true;
-        self.contents[y * self.width + x] = Content::Revealed(bomb_cnt);
+        self.contents[y * self.width + x] = Content::Revealed(bomb_cnt, false);
         self.remaining_empty -= 1;
         self.dirty.0 = true;
         self.dirty.1.push((x, y));
@@ -278,8 +274,7 @@ impl fmt::Display for Field {
                 self.height + 2,
                 self.move_cnt,
                 self.height + 3,
-                100 - ((self.remaining_empty * 100)
-                    / ((self.width * self.height) - self.bomb_cnt)),
+                100 - ((self.remaining_empty * 100) / ((self.width * self.height) - self.bomb_cnt)),
             )?;
 
             return Ok(());
@@ -310,8 +305,7 @@ impl fmt::Display for Field {
             self.height + 2,
             self.move_cnt,
             self.height + 3,
-            100 - ((self.remaining_empty * 100)
-                / ((self.width * self.height) - self.bomb_cnt)),
+            100 - ((self.remaining_empty * 100) / ((self.width * self.height) - self.bomb_cnt)),
         )
     }
 }
@@ -320,7 +314,7 @@ impl fmt::Display for Field {
 pub enum Content {
     Empty(Hardness, bool),
     Bomb(Hardness, bool),
-    Revealed(usize),
+    Revealed(usize, bool),
     RevealedBomb(bool),
     FalseFlag,
 }
@@ -354,25 +348,23 @@ impl Default for Content {
 impl fmt::Display for Content {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Empty(flag, hovered) | Self::Bomb(flag, hovered) => {
-                match (flag, hovered) {
-                    (hardness, hovered) if *hardness == Hardness::None => {
-                        if *hovered {
-                            write!(f, "\x1b[1;2;90;7m@\x1b[m")
-                        } else {
-                            write!(f, "\x1b[2;90m@\x1b[m")
-                        }
-                    }
-                    (hardness, hovered) => {
-                        let color = if *hardness == Hardness::Soft { 31 } else { 33 };
-                        if *hovered {
-                            write!(f, "\x1b[1;2;{};100mX\x1b[m", color)
-                        } else {
-                            write!(f, "\x1b[2;{}mX\x1b[m", color)
-                        }
+            Self::Empty(flag, hovered) | Self::Bomb(flag, hovered) => match (flag, hovered) {
+                (hardness, hovered) if *hardness == Hardness::None => {
+                    if *hovered {
+                        write!(f, "\x1b[1;2;90;7m@\x1b[m")
+                    } else {
+                        write!(f, "\x1b[2;90m@\x1b[m")
                     }
                 }
-            }
+                (hardness, hovered) => {
+                    let color = if *hardness == Hardness::Soft { 31 } else { 33 };
+                    if *hovered {
+                        write!(f, "\x1b[1;2;{};100mX\x1b[m", color)
+                    } else {
+                        write!(f, "\x1b[2;{}mX\x1b[m", color)
+                    }
+                }
+            },
             Self::RevealedBomb(incorrectly_flagged) => {
                 if *incorrectly_flagged {
                     write!(f, "\x1b[6m")?;
@@ -380,9 +372,13 @@ impl fmt::Display for Content {
 
                 write!(f, "\x1b[33;41m#\x1b[m")
             }
-            Self::Revealed(remaining) => {
+            Self::Revealed(remaining, hovered) => {
                 if *remaining == 0 {
-                    return write!(f, " ");
+                    return if *hovered {
+                        write!(f, "\x1b[100m \x1b[m")
+                    } else {
+                        write!(f, " ")
+                    };
                 }
 
                 let color = if *remaining < 2 {
@@ -392,7 +388,12 @@ impl fmt::Display for Content {
                 } else {
                     31
                 };
-                write!(f, "\x1b[{}m{}\x1b[m", color, remaining)
+
+                if *hovered {
+                    write!(f, "\x1b[{};100m{}\x1b[m", color, remaining)
+                } else {
+                    write!(f, "\x1b[{}m{}\x1b[m", color, remaining)
+                }
             }
             Self::FalseFlag => write!(f, "\x1b[6;31;43mX\x1b[m"),
         }
